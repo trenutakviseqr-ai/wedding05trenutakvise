@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Klara & Bruno 💍</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<style>
+body{
+margin:0;
+font-family:Poppins, sans-serif;
+background:linear-gradient(#fffaf5,#f3e5d8);
+overflow-x:hidden;
+}
+
+/* LOGIN */
+#login{
+position:fixed;
+width:100%;
+height:100%;
+background:url("hero.jpg") center/cover no-repeat;
+display:flex;
+justify-content:center;
+align-items:center;
+z-index:999;
+}
+#login::before{
+content:"";
+position:absolute;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.5);
+backdrop-filter: blur(5px);
+}
+.login-box{
+position:relative;
+z-index:2;
+background:rgba(255,255,255,0.15);
+padding:40px;
+border-radius:20px;
+text-align:center;
+color:white;
+backdrop-filter: blur(10px);
+max-width:350px;
+}
+.login-box h1{
+font-family:'Playfair Display', serif;
+font-size:32px;
+}
+.login-text{
+font-size:14px;
+line-height:1.6;
+margin:20px 0;
+}
+
+/* INPUT */
+input{
+width:100%;
+padding:12px;
+border-radius:12px;
+border:none;
+margin:10px 0;
+}
+
+/* BUTTON */
+button{
+width:100%;
+padding:12px;
+border:none;
+border-radius:25px;
+background:linear-gradient(45deg,#c6a46c,#e8c88a);
+color:white;
+margin-top:10px;
+cursor:pointer;
+transition:0.3s;
+}
+button:hover{
+transform:scale(1.05);
+}
+
+/* HERO */
+.hero{
+background:url("hero1.jpg") center/cover no-repeat;
+height:50vh;
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+color:white;
+text-align:center;
+animation:fadeIn 2s ease;
+}
+.hero h1{
+font-family:'Playfair Display', serif;
+font-size:40px;
+}
+.hero p{
+font-size:18px;
+}
+
+/* TEXT BLOCK */
+.intro{
+max-width:700px;
+margin:auto;
+text-align:center;
+padding:20px;
+animation:fadeInUp 1.5s ease;
+}
+.intro h2{
+font-family:'Playfair Display', serif;
+}
+
+/* GALLERY */
+.gallery{
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+gap:15px;
+padding:20px;
+}
+.gallery img{
+width:100%;
+height:220px;
+object-fit:cover;
+border-radius:16px;
+cursor:pointer;
+transition:0.3s;
+}
+.gallery img:hover{
+transform:scale(1.05);
+}
+
+/* LIGHTBOX */
+#lightbox{
+display:none;
+position:fixed;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.9);
+justify-content:center;
+align-items:center;
+z-index:999;
+}
+
+#lightbox img{
+max-width:90%;
+max-height:80%;
+}
+
+/* ARROWS */
+.arrow{
+position:absolute;
+top:50%;
+transform:translateY(-50%);
+font-size:40px;
+color:white;
+cursor:pointer;
+user-select:none;
+}
+.left{ left:20px; }
+.right{ right:20px; }
+
+/* HEARTS */
+.heart{
+position:fixed;
+bottom:-10px;
+font-size:20px;
+color:white;
+animation:floatUp 8s linear infinite;
+opacity:0.7;
+}
+@keyframes floatUp{
+0%{ transform:translateY(0); opacity:0; }
+50%{ opacity:1; }
+100%{ transform:translateY(-100vh); opacity:0; }
+}
+
+@keyframes fadeIn{
+from{opacity:0;} to{opacity:1;}
+}
+@keyframes fadeInUp{
+from{opacity:0; transform:translateY(30px);} to{opacity:1; transform:translateY(0);}
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+<div class="login-box">
+<h1>Klara & Bruno 💍</h1>
+<div class="login-text">
+<strong>20. srpnja 2026</strong><br><br>
+Dobrodošli na naš poseban dan. Hvala vam što ste dio trenutka koji ćemo pamtiti cijeli život.
+</div>
+<input type="password" id="pass" placeholder="Lozinka">
+<button onclick="enter()">Uđi</button>
+</div>
+</div>
+
+<div class="hero">
+<h1>Klara & Bruno</h1>
+<p>Podijelite uspomene 💛</p>
+</div>
+
+<div class="intro">
+<h2>Naše vjenčanje 💍</h2>
+<p>Hvala što ste dio našeg najljepšeg dana.</p>
+</div>
+
+<div class="intro">
+<input type="text" id="username" placeholder="Vaše ime">
+<button onclick="upload()">📸 Dodaj slike</button>
+<button onclick="downloadAll()">📦 Preuzmi sve</button>
+</div>
+
+<input type="file" id="file" multiple hidden>
+
+<div class="gallery" id="gallery"></div>
+
+<!-- LIGHTBOX -->
+<div id="lightbox">
+<span class="arrow left" onclick="event.stopPropagation(); prev()">❮</span>
+<img id="lightbox-img">
+<span class="arrow right" onclick="event.stopPropagation(); next()">❯</span>
+</div>
+
+<audio id="music" loop>
+<source src="paulyudin-wedding-485932.mp3">
+</audio>
+
+<script>
+const client = window.supabase.createClient(
+"https://pfjqfnqpqljlsytjnsrw.supabase.co",
+"sb_publishable_sDCNISDGhcLJPBamCpJ5BA_fkpcVRtZ"
+);
+
+let images = [];
+let current = 0;
+
+/* LOGIN */
+function enter(){
+if(document.getElementById("pass").value === "svadba2026"){
+document.getElementById("login").style.display="none";
+document.getElementById("music").play();
+loadGallery();
+} else alert("Pogrešna lozinka");
+}
+
+/* UPLOAD */
+function upload(){
+document.getElementById("file").click();
+}
+
+document.getElementById("file").addEventListener("change", async (e)=>{
+let files = Array.from(e.target.files).slice(0,10);
+for(let file of files){
+let filename = Date.now()+"_"+file.name;
+await client.storage.from("photos").upload(filename, file);
+}
+loadGallery();
+});
+
+/* LOAD GALLERY */
+async function loadGallery(){
+const { data } = await client.storage.from("photos").list("", {limit:100});
+const gallery = document.getElementById("gallery");
+gallery.innerHTML = "";
+images = [];
+
+data.forEach((file, index) => {
+const { data:urlData } = client.storage.from("photos").getPublicUrl(file.name);
+const url = urlData.publicUrl;
+
+images.push(url);
+
+const img = document.createElement("img");
+img.src = url;
+
+img.onclick = () => {
+current = index;
+openLightbox();
+};
+
+gallery.appendChild(img);
+});
+}
+
+/* LIGHTBOX */
+function openLightbox(){
+document.getElementById("lightbox").style.display="flex";
+showImage();
+}
+
+function showImage(){
+if(images.length === 0) return;
+document.getElementById("lightbox-img").src = images[current];
+}
+
+function next(){
+if(images.length === 0) return;
+current = (current + 1) % images.length;
+showImage();
+}
+
+function prev(){
+if(images.length === 0) return;
+current = (current - 1 + images.length) % images.length;
+showImage();
+}
+
+document.getElementById("lightbox").addEventListener("click",(e)=>{
+if(e.target.id === "lightbox"){
+document.getElementById("lightbox").style.display="none";
+}
+});
+
+/* KEYBOARD */
+document.addEventListener("keydown",(e)=>{
+if(document.getElementById("lightbox").style.display==="flex"){
+if(e.key==="ArrowRight") next();
+if(e.key==="ArrowLeft") prev();
+if(e.key==="Escape") document.getElementById("lightbox").style.display="none";
+}
+});
+
+/* DOWNLOAD */
+async function downloadAll(){
+const zip = new JSZip();
+for(let i=0;i<images.length;i++){
+const res = await fetch(images[i]);
+const blob = await res.blob();
+zip.file("slika_"+(i+1)+".jpg", blob);
+}
+const content = await zip.generateAsync({type:"blob"});
+const a = document.createElement("a");
+a.href = URL.createObjectURL(content);
+a.download = "svadba_slike.zip";
+a.click();
+}
+</script>
+
+</body>
+</html>
